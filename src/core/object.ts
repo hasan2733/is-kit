@@ -15,6 +15,13 @@ type InstanceCheckTarget<T> = { readonly prototype: T };
 
 type AnyFunction = (...args: never[]) => unknown;
 
+// WHY: Every typed array has BYTES_PER_ELEMENT and DataView does not, so this
+// type covers each view isTypedArray accepts while a DataView or a plain
+// ArrayBufferView stays in the false branch. It is structural, so any object
+// type declaring the same members satisfies it; only the runtime check verifies
+// the internal TypedArray brand.
+type TypedArrayView = ArrayBufferView & { readonly BYTES_PER_ELEMENT: number };
+
 const BUILTIN_BRAND_SENTINEL = Object.freeze({});
 const nativeIsError = (Error as ErrorConstructorWithIsError).isError;
 
@@ -226,13 +233,13 @@ export const isDataView: Guard<DataView> = defineIntrinsicBrandGuard((value) =>
 /**
  * Checks whether a value is a typed array view (any `ArrayBufferView` except DataView).
  *
- * @returns Predicate narrowing to `ArrayBufferView`.
+ * @returns Predicate narrowing to `ArrayBufferView & { readonly BYTES_PER_ELEMENT: number }`.
  */
 // WHY: The captured %TypedArray%.prototype @@toStringTag getter checks the
 // internal TypedArray name without trusting a spoofable property. It returns
 // undefined for DataView and other values instead of rejecting them by exception.
 // WHY: Preserve the non-generic spelling in emitted declarations for TS 5.4–5.6.
-export const isTypedArray: Guard<ArrayBufferView> = define<ArrayBufferView>(
+export const isTypedArray: Guard<TypedArrayView> = define<TypedArrayView>(
   (value) => typedArrayName?.call(value) !== undefined
 );
 

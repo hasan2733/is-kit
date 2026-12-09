@@ -46,6 +46,24 @@ if (isTypedArray(candidateView)) {
   void view;
 }
 
+// it: keeps views that are not typed arrays in the isTypedArray false branch
+declare const viewOrText: ArrayBufferView | string;
+if (!isTypedArray(viewOrText)) {
+  // @ts-expect-error: A DataView is an ArrayBufferView but not a typed array.
+  viewOrText.toUpperCase();
+}
+
+declare const dataViewOrBytes: DataView | Uint8Array;
+if (isTypedArray(dataViewOrBytes)) {
+  const bytes: Uint8Array = dataViewOrBytes;
+  const bytesPerElement: number = dataViewOrBytes.BYTES_PER_ELEMENT;
+  void bytes;
+  void bytesPerElement;
+} else {
+  const dataView: DataView = dataViewOrBytes;
+  void dataView;
+}
+
 // it: composes Compiler API refinements over a known input domain
 const isCallWithIdentifierExpression = and(
   ts.isCallExpression,

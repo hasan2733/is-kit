@@ -64,6 +64,7 @@ isAsyncIterable(asyncGen); // true
 isArrayBuffer(new ArrayBuffer(8)); // true
 isDataView(new DataView(new ArrayBuffer(8))); // true
 isTypedArray(new Uint8Array([1, 2])); // true
+isTypedArray(new DataView(new ArrayBuffer(8))); // false
 
 // Errors and web types
 isError(new Error('boom')); // true
@@ -99,6 +100,22 @@ export default function ObjectPage() {
             other JavaScript realms. It rejects objects with custom prototypes,
             such as class instances or objects inheriting from a custom{' '}
             <code>null</code>-prototype parent.
+          </Paragraph>
+          <Paragraph>
+            <code className='mr-1'>isTypedArray</code> narrows to{' '}
+            <code>
+              ArrayBufferView &amp; {'{ readonly BYTES_PER_ELEMENT: number }'}
+            </code>
+            . Every typed array has <code>BYTES_PER_ELEMENT</code> and{' '}
+            <code>DataView</code> does not, so a <code>DataView</code> or a
+            plain <code>ArrayBufferView</code> stays in the false branch. The
+            type is structural and cannot carry the typed array brand that the
+            runtime check verifies: a value typed as a typed array that is not
+            one at runtime, such as a <code>Proxy</code> around a{' '}
+            <code>Uint8Array</code>, leaves the false branch even though{' '}
+            <code>isTypedArray</code> returns <code>false</code> for it. From
+            TypeScript 5.7, so does an object type that declares the same
+            members.
           </Paragraph>
         </Stack>
         <CodeBlock code={sample} language='ts' />
