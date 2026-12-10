@@ -15,12 +15,16 @@ type InstanceCheckTarget<T> = { readonly prototype: T };
 
 type AnyFunction = (...args: never[]) => unknown;
 
-// WHY: Every typed array has BYTES_PER_ELEMENT and DataView does not, so this
-// type covers each view isTypedArray accepts while a DataView or a plain
-// ArrayBufferView stays in the false branch. It is structural, so any object
-// type declaring the same members satisfies it; only the runtime check verifies
-// the internal TypedArray brand.
-type TypedArrayView = ArrayBufferView & { readonly BYTES_PER_ELEMENT: number };
+// WHY: The runtime brand check also accepts a typed array whose
+// BYTES_PER_ELEMENT is shadowed or whose prototype was removed, so the type
+// promises nothing about that member. Declaring it optional still keeps
+// ArrayBufferView, and a DataView in a union, in the false branch: narrowing
+// checks subtypes, and only a type that declares BYTES_PER_ELEMENT is one.
+// The type is structural and cannot see the TypedArray brand; a value typed
+// exactly DataView is assignable to it and leaves the false branch (#527).
+type TypedArrayView = ArrayBufferView & {
+  readonly BYTES_PER_ELEMENT?: unknown;
+};
 
 const BUILTIN_BRAND_SENTINEL = Object.freeze({});
 const nativeIsError = (Error as ErrorConstructorWithIsError).isError;
@@ -233,7 +237,7 @@ export const isDataView: Guard<DataView> = defineIntrinsicBrandGuard((value) =>
 /**
  * Checks whether a value is a typed array view (any `ArrayBufferView` except DataView).
  *
- * @returns Predicate narrowing to `ArrayBufferView & { readonly BYTES_PER_ELEMENT: number }`.
+ * @returns Predicate narrowing to `ArrayBufferView & { readonly BYTES_PER_ELEMENT?: unknown }`.
  */
 // WHY: The captured %TypedArray%.prototype @@toStringTag getter checks the
 // internal TypedArray name without trusting a spoofable property. It returns

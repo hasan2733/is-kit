@@ -42,9 +42,9 @@ expectType<Predicate<Iterable<unknown>>>(isIterable);
 expectType<Predicate<AsyncIterable<unknown>>>(isAsyncIterable);
 expectType<Predicate<ArrayBuffer>>(isArrayBuffer);
 expectType<Predicate<DataView>>(isDataView);
-expectType<Predicate<ArrayBufferView & { readonly BYTES_PER_ELEMENT: number }>>(
-  isTypedArray
-);
+expectType<
+  Predicate<ArrayBufferView & { readonly BYTES_PER_ELEMENT?: unknown }>
+>(isTypedArray);
 expectType<Predicate<Error>>(isError);
 expectType<Predicate<URL>>(isURL);
 expectType<Predicate<Blob>>(isBlob);
@@ -53,7 +53,9 @@ expectType<Predicate<File>>(isFile);
 // =============================================
 // describe: isTypedArray narrowing (types)
 // =============================================
-type TypedArrayView = ArrayBufferView & { readonly BYTES_PER_ELEMENT: number };
+type TypedArrayView = ArrayBufferView & {
+  readonly BYTES_PER_ELEMENT?: unknown;
+};
 type BuiltinTypedArray =
   | Int8Array
   | Uint8Array
@@ -103,13 +105,19 @@ if (isTypedArray(bytes)) {
   expectType<Uint8Array>(bytes);
 }
 
-// it: narrows unknown to a view that exposes BYTES_PER_ELEMENT
+// it: narrows unknown without promising anything about BYTES_PER_ELEMENT
 declare const unknownView: unknown;
 if (isTypedArray(unknownView)) {
   expectType<TypedArrayView>(unknownView);
-  expectType<number>(unknownView.BYTES_PER_ELEMENT);
+  expectType<unknown>(unknownView.BYTES_PER_ELEMENT);
 } else {
   expectType<unknown>(unknownView);
+}
+
+// it: keeps a DataView in a union in the false branch
+declare const dataViewOrText: DataView | string;
+if (!isTypedArray(dataViewOrText)) {
+  expectType<DataView | string>(dataViewOrText);
 }
 
 // it: cannot see the brand, so a typed array type leaves the false branch
@@ -121,8 +129,9 @@ if (!isTypedArray(bytesOrText)) {
   expectType<string>(bytesOrText);
 }
 
-// Note: An object type declaring the same members is also removed from the
-// false branch on TypeScript 5.7 and later (tsd runs 5.9); 5.4 to 5.6 keep it.
+// Note: An object type declaring buffer, byteLength, byteOffset and any
+// BYTES_PER_ELEMENT is also removed from the false branch, on every supported
+// TypeScript version.
 type TypedArrayLookAlike = {
   readonly buffer: ArrayBufferLike;
   readonly byteLength: number;
@@ -132,6 +141,14 @@ type TypedArrayLookAlike = {
 declare const lookAlikeOrText: TypedArrayLookAlike | string;
 if (!isTypedArray(lookAlikeOrText)) {
   expectType<string>(lookAlikeOrText);
+}
+
+// Note: A DataView is assignable to the optional-property type, so a value
+// typed exactly DataView leaves the false branch even though isTypedArray
+// returns false for it at runtime (#527). In a union it stays, as above.
+declare const onlyDataView: DataView;
+if (!isTypedArray(onlyDataView)) {
+  expectType<never>(onlyDataView);
 }
 
 // =============================================

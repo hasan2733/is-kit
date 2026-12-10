@@ -21,7 +21,7 @@ import {
   isFile,
   isInstanceOf
 } from '@/core/object';
-import { isNumber } from '@/core/primitive';
+import { isString, isUndefined } from '@/core/primitive';
 import { runInNewContext } from 'node:vm';
 
 describe('core/object guards', () => {
@@ -221,51 +221,25 @@ describe('core/object guards', () => {
     expect(isTypedArray(detachedTypedArray)).toBe(true);
   });
 
-  it('exposes BYTES_PER_ELEMENT on accepted typed arrays but not on DataView', () => {
-    // WHY: isTypedArray narrows to a type that declares BYTES_PER_ELEMENT
-    // (#532), so every view it accepts must expose that member and the
-    // DataView it rejects must not.
-    class TypedArraySubclass extends Uint8Array {}
-    const detachedBuffer = new ArrayBuffer(8);
-    const detachedTypedArray = new Uint8Array(detachedBuffer);
-    structuredClone(detachedBuffer, { transfer: [detachedBuffer] });
-    const float16ArrayConstructor = Reflect.get(globalThis, 'Float16Array');
+  it('accepts a typed array whatever its BYTES_PER_ELEMENT says', () => {
+    // WHY: isTypedArray checks the TypedArray brand, not BYTES_PER_ELEMENT, so
+    // its declared type promises nothing about that member (#532).
+    const shadowed = new Uint8Array(2);
+    Object.defineProperty(shadowed, 'BYTES_PER_ELEMENT', { value: 'one' });
+    const withoutPrototype = new Float64Array(2);
+    Object.setPrototypeOf(withoutPrototype, null);
 
-    const candidates: unknown[] = [
-      new Int8Array(2),
-      new Uint8Array(2),
-      new Uint8ClampedArray(2),
-      new Int16Array(2),
-      new Uint16Array(2),
-      new Int32Array(2),
-      new Uint32Array(2),
-      new Float32Array(2),
-      new Float64Array(2),
-      new BigInt64Array(2),
-      new BigUint64Array(2),
-      new TypedArraySubclass(2),
-      detachedTypedArray,
-      runInNewContext('new Uint16Array(2)')
-    ];
-    if (isFunction(float16ArrayConstructor)) {
-      candidates.push(Reflect.construct(float16ArrayConstructor, [2]));
-    }
+    expect(isTypedArray(shadowed)).toBe(true);
+    expect(isString(Reflect.get(shadowed, 'BYTES_PER_ELEMENT'))).toBe(true);
+    expect(isTypedArray(withoutPrototype)).toBe(true);
+    expect(
+      isUndefined(Reflect.get(withoutPrototype, 'BYTES_PER_ELEMENT'))
+    ).toBe(true);
 
-    const accepted = candidates.filter(isTypedArray);
-    expect(accepted).toHaveLength(candidates.length);
-    for (const view of accepted) {
-      expect(isNumber(view.BYTES_PER_ELEMENT)).toBe(true);
-      expect(view.BYTES_PER_ELEMENT).toBeGreaterThan(0);
-    }
-
-    const dataViews: readonly object[] = [
-      new DataView(new ArrayBuffer(8)),
-      runInNewContext('new DataView(new ArrayBuffer(8))')
-    ];
-    for (const dataView of dataViews) {
-      expect(isTypedArray(dataView)).toBe(false);
-      expect('BYTES_PER_ELEMENT' in dataView).toBe(false);
-    }
+    expect(isTypedArray(new DataView(new ArrayBuffer(8)))).toBe(false);
+    expect(
+      isTypedArray(runInNewContext('new DataView(new ArrayBuffer(8))'))
+    ).toBe(false);
   });
 
   it('uses Error.isError when available', () => {

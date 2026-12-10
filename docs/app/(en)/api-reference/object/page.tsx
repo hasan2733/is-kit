@@ -104,18 +104,21 @@ export default function ObjectPage() {
           <Paragraph>
             <code className='mr-1'>isTypedArray</code> narrows to{' '}
             <code>
-              ArrayBufferView &amp; {'{ readonly BYTES_PER_ELEMENT: number }'}
+              ArrayBufferView &amp; {'{ readonly BYTES_PER_ELEMENT?: unknown }'}
             </code>
-            . Every typed array has <code>BYTES_PER_ELEMENT</code> and{' '}
-            <code>DataView</code> does not, so a <code>DataView</code> or a
-            plain <code>ArrayBufferView</code> stays in the false branch. The
-            type is structural and cannot carry the typed array brand that the
-            runtime check verifies: a value typed as a typed array that is not
-            one at runtime, such as a <code>Proxy</code> around a{' '}
-            <code>Uint8Array</code>, leaves the false branch even though{' '}
-            <code>isTypedArray</code> returns <code>false</code> for it. From
-            TypeScript 5.7, so does an object type that declares the same
-            members.
+            . The runtime check reads the typed array brand, not{' '}
+            <code>BYTES_PER_ELEMENT</code>, so the type promises nothing about
+            that member. An <code>ArrayBufferView</code>, or a{' '}
+            <code>DataView</code> in a union such as{' '}
+            <code>DataView | Uint8Array</code>, stays in the false branch. The
+            type is structural and cannot carry the brand: a value typed exactly
+            as <code>DataView</code>, a value typed as a typed array that is not
+            one at runtime (such as a <code>Proxy</code> around a{' '}
+            <code>Uint8Array</code>), and an object type that declares{' '}
+            <code>buffer</code>, <code>byteLength</code>,{' '}
+            <code>byteOffset</code> and <code>BYTES_PER_ELEMENT</code> all leave
+            the false branch even though <code>isTypedArray</code> returns{' '}
+            <code>false</code> for them.
           </Paragraph>
         </Stack>
         <CodeBlock code={sample} language='ts' />
