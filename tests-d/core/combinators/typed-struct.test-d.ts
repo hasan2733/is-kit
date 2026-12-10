@@ -212,3 +212,40 @@ typedStruct<User>()({
   // @ts-expect-error: typedStruct must reject fields outside the target type.
   active: isBoolean
 });
+
+// it: preserves optional Object-compatible method fields
+const knownMethod = () => 'ok';
+const optionalMethod = typedStruct<{ toString?: () => string }>()({
+  toString: optionalKey(
+    (value: unknown): value is () => string => value === knownMethod
+  )
+});
+expectType<Predicate<Readonly<{ toString?: () => string }>>>(optionalMethod);
+
+// it: classifies optional keys overlapping Object.prototype members
+type PrototypeShape = {
+  toString?: string;
+  valueOf?: number;
+  constructor?: string;
+  hasOwnProperty?: boolean;
+  required: string | undefined;
+  readonly label?: string;
+};
+expectType<OptionalObjectKeys<PrototypeShape>>(
+  null as unknown as
+    | 'toString'
+    | 'valueOf'
+    | 'constructor'
+    | 'hasOwnProperty'
+    | 'label'
+);
+expectType<RequiredObjectKeys<PrototypeShape>>(
+  null as unknown as 'required'
+);
+expectType<OptionalObjectKeys<{ toString: string }>>(
+  null as unknown as never
+);
+const prototypeGuard = typedStruct<{ toString?: string }>()({
+  toString: optionalKey(isString)
+});
+expectType<Predicate<Readonly<{ toString?: string }>>>(prototypeGuard);

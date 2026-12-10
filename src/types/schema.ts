@@ -85,8 +85,9 @@ export type InferSchema<S extends SchemaShape<S>> = Simplify<
  * Extracts optional keys from an object type.
  */
 export type OptionalObjectKeys<T> = {
-  // WHY: Optional keys accept an empty object when picked in isolation.
-  [K in keyof T]-?: {} extends Pick<T, K> ? K : never;
+  // WHY: Comparing the picked field with its required form detects the
+  // declared optional modifier without consulting inherited members of {}.
+  [K in keyof T]-?: Pick<T, K> extends Required<Pick<T, K>> ? never : K;
 }[keyof T];
 
 /**
