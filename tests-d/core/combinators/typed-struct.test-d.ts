@@ -333,4 +333,4 @@ expectType<RequiredObjectKeys<IndexUnion>>(null as unknown as never);
 const indexedGuard = typedStruct<Record<string, string>>()({
   name: optionalKey(isString)
 });
-expectType<Predicate<Readonly<{ name: string }>>>(indexedGuard);
+expectType<Predicate<Readonly<{ name?: string }>>>(indexedGuard);
