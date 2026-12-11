@@ -38,6 +38,97 @@ const schemaResult:
     } = stringSchema['~standard'].validate(schemaOutput);
 void schemaResult;
 
+// it: preserves optional-key classification in published declarations
+type PublishedTypeEqual<Left, Right> =
+  (<Value>() => Value extends Left ? 1 : 2) extends <
+    Value
+  >() => Value extends Right ? 1 : 2
+    ? true
+    : false;
+type PublishedAssert<Value extends true> = Value;
+
+type PublishedPrototypeShape = {
+  toString?: () => string;
+  valueOf: () => number;
+  required: string | undefined;
+  label?: string;
+};
+type PublishedPrototypeOptional = PublishedAssert<
+  PublishedTypeEqual<
+    OptionalObjectKeys<PublishedPrototypeShape>,
+    'toString' | 'label'
+  >
+>;
+type PublishedPrototypeRequired = PublishedAssert<
+  PublishedTypeEqual<
+    RequiredObjectKeys<PublishedPrototypeShape>,
+    'valueOf' | 'required'
+  >
+>;
+type PublishedStringIndexOptional = PublishedAssert<
+  PublishedTypeEqual<OptionalObjectKeys<Record<string, string>>, string>
+>;
+type PublishedStringIndexRequired = PublishedAssert<
+  PublishedTypeEqual<RequiredObjectKeys<Record<string, string>>, never>
+>;
+type PublishedNumberIndexOptional = PublishedAssert<
+  PublishedTypeEqual<OptionalObjectKeys<Record<number, string>>, number>
+>;
+type PublishedSymbolIndexOptional = PublishedAssert<
+  PublishedTypeEqual<OptionalObjectKeys<Record<symbol, string>>, symbol>
+>;
+type PublishedTemplateIndexOptional = PublishedAssert<
+  PublishedTypeEqual<
+    OptionalObjectKeys<Record<`item-${string}`, string>>,
+    `item-${string}`
+  >
+>;
+type PublishedUnionOptional = PublishedAssert<
+  PublishedTypeEqual<
+    OptionalObjectKeys<
+      { kind: 'text'; value?: string } | { kind: 'count'; value: number }
+    >,
+    'value'
+  >
+>;
+type PublishedUnionRequired = PublishedAssert<
+  PublishedTypeEqual<
+    RequiredObjectKeys<
+      { kind: 'text'; value?: string } | { kind: 'count'; value: number }
+    >,
+    'kind'
+  >
+>;
+
+const publishedPrototypeOptional: PublishedPrototypeOptional = true;
+const publishedPrototypeRequired: PublishedPrototypeRequired = true;
+const publishedStringIndexOptional: PublishedStringIndexOptional = true;
+const publishedStringIndexRequired: PublishedStringIndexRequired = true;
+const publishedNumberIndexOptional: PublishedNumberIndexOptional = true;
+const publishedSymbolIndexOptional: PublishedSymbolIndexOptional = true;
+const publishedTemplateIndexOptional: PublishedTemplateIndexOptional = true;
+const publishedUnionOptional: PublishedUnionOptional = true;
+const publishedUnionRequired: PublishedUnionRequired = true;
+void publishedPrototypeOptional;
+void publishedPrototypeRequired;
+void publishedStringIndexOptional;
+void publishedStringIndexRequired;
+void publishedNumberIndexOptional;
+void publishedSymbolIndexOptional;
+void publishedTemplateIndexOptional;
+void publishedUnionOptional;
+void publishedUnionRequired;
+
+// it: preserves typedStruct usage with an index signature
+const indexedStruct = typedStruct<Record<string, string>>()({
+  name: optionalKey(isString)
+});
+declare const indexedInput: unknown;
+if (indexedStruct(indexedInput)) {
+  const name: string = indexedInput.name;
+  void name;
+}
+
 // it: preserves built-in view narrowing across TypeScript library versions
 declare const candidateView: unknown;
 if (isDataView(candidateView)) {
@@ -219,95 +310,4 @@ if (isUser(userInput)) {
   const userName: string = userInput.name;
   void user;
   void userName;
-}
-
-// it: preserves optional-key classification in published declarations
-type PublishedTypeEqual<Left, Right> =
-  (<Value>() => Value extends Left ? 1 : 2) extends <
-    Value
-  >() => Value extends Right ? 1 : 2
-    ? true
-    : false;
-type PublishedAssert<Value extends true> = Value;
-
-type PublishedPrototypeShape = {
-  toString?: () => string;
-  valueOf: () => number;
-  required: string | undefined;
-  label?: string;
-};
-type PublishedPrototypeOptional = PublishedAssert<
-  PublishedTypeEqual<
-    OptionalObjectKeys<PublishedPrototypeShape>,
-    'toString' | 'label'
-  >
->;
-type PublishedPrototypeRequired = PublishedAssert<
-  PublishedTypeEqual<
-    RequiredObjectKeys<PublishedPrototypeShape>,
-    'valueOf' | 'required'
-  >
->;
-type PublishedStringIndexOptional = PublishedAssert<
-  PublishedTypeEqual<OptionalObjectKeys<Record<string, string>>, string>
->;
-type PublishedStringIndexRequired = PublishedAssert<
-  PublishedTypeEqual<RequiredObjectKeys<Record<string, string>>, never>
->;
-type PublishedNumberIndexOptional = PublishedAssert<
-  PublishedTypeEqual<OptionalObjectKeys<Record<number, string>>, number>
->;
-type PublishedSymbolIndexOptional = PublishedAssert<
-  PublishedTypeEqual<OptionalObjectKeys<Record<symbol, string>>, symbol>
->;
-type PublishedTemplateIndexOptional = PublishedAssert<
-  PublishedTypeEqual<
-    OptionalObjectKeys<Record<`item-${string}`, string>>,
-    `item-${string}`
-  >
->;
-type PublishedUnionOptional = PublishedAssert<
-  PublishedTypeEqual<
-    OptionalObjectKeys<
-      { kind: 'text'; value?: string } | { kind: 'count'; value: number }
-    >,
-    'value'
-  >
->;
-type PublishedUnionRequired = PublishedAssert<
-  PublishedTypeEqual<
-    RequiredObjectKeys<
-      { kind: 'text'; value?: string } | { kind: 'count'; value: number }
-    >,
-    'kind'
-  >
->;
-
-const publishedPrototypeOptional: PublishedPrototypeOptional = true;
-const publishedPrototypeRequired: PublishedPrototypeRequired = true;
-const publishedStringIndexOptional: PublishedStringIndexOptional = true;
-const publishedStringIndexRequired: PublishedStringIndexRequired = true;
-const publishedNumberIndexOptional: PublishedNumberIndexOptional = true;
-const publishedSymbolIndexOptional: PublishedSymbolIndexOptional = true;
-const publishedTemplateIndexOptional: PublishedTemplateIndexOptional = true;
-const publishedUnionOptional: PublishedUnionOptional = true;
-const publishedUnionRequired: PublishedUnionRequired = true;
-void publishedPrototypeOptional;
-void publishedPrototypeRequired;
-void publishedStringIndexOptional;
-void publishedStringIndexRequired;
-void publishedNumberIndexOptional;
-void publishedSymbolIndexOptional;
-void publishedTemplateIndexOptional;
-void publishedUnionOptional;
-void publishedUnionRequired;
-
-// it: preserves typedStruct usage with an index signature
-const indexedStruct = typedStruct<Record<string, string>>()({
-  name: optionalKey(isString)
-});
-declare const indexedInput: unknown;
-if (indexedStruct(indexedInput)) {
-  const name: string = indexedInput.name;
-  void name;
 }
