@@ -125,7 +125,7 @@ const indexedStruct = typedStruct<Record<string, string>>()({
 });
 declare const indexedInput: unknown;
 if (indexedStruct(indexedInput)) {
-  const name: string = indexedInput.name;
+  const name: string | undefined = indexedInput.name;
   void name;
 }
 
