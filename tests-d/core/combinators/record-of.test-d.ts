@@ -4,29 +4,38 @@ import { isNumber, isString } from '@/core/primitive';
 import { define } from '@/core';
 import type { Predicate } from '@/types';
 
+type ObjectPrototype = ObjectConstructor['prototype'];
+type InheritedObjectValue = ObjectPrototype[keyof ObjectPrototype];
+type BroadNumberRecord = Readonly<
+  Record<string, number | InheritedObjectValue> & {
+    [P in keyof ObjectPrototype]?: number | ObjectPrototype[P];
+  }
+>;
+
 // =============================================
 // describe: recordOf
 // =============================================
 // it: string keys with number values include inherited Object.prototype values
 // Note: Own entries are validated as numbers, but dynamic access can resolve
-// to an inherited member such as toString. With noUncheckedIndexedAccess,
-// TypeScript additionally adds undefined to the dynamic access below.
+// to an inherited member such as toString. Named access such as
+// candidate.toString likewise includes number because an own validated entry
+// may shadow the inherited member. With noUncheckedIndexedAccess, TypeScript
+// additionally adds undefined to the dynamic access below.
 const stringKeyNumberRecordGuard = recordOf(isString, isNumber);
-expectType<Predicate<Readonly<Record<string, number | Object[keyof Object]>>>>(
-  stringKeyNumberRecordGuard
-);
+expectType<Predicate<BroadNumberRecord>>(stringKeyNumberRecordGuard);
 declare const stringKeyNumberCandidate: unknown;
 declare const dynamicKey: string;
 
 if (stringKeyNumberRecordGuard(stringKeyNumberCandidate)) {
-  expectType<Readonly<Record<string, number | Object[keyof Object]>>>(
-    stringKeyNumberCandidate
-  );
-  expectType<number | Object[keyof Object]>(
+  expectType<BroadNumberRecord>(stringKeyNumberCandidate);
+  expectType<number | InheritedObjectValue>(
     stringKeyNumberCandidate[dynamicKey]
   );
-  expectType<number | Object['toString']>(
+  expectType<number | ObjectPrototype['toString']>(
     stringKeyNumberCandidate.toString
+  );
+  expectType<number | ObjectPrototype['constructor']>(
+    stringKeyNumberCandidate.constructor
   );
 
   const stringKeys = Object.keys(stringKeyNumberCandidate);
@@ -71,8 +80,8 @@ expectType<
   Predicate<
     Readonly<{
       a?: number;
-      toString?: number | Object['toString'];
-      constructor?: number | Object['constructor'];
+      toString?: number | ObjectPrototype['toString'];
+      constructor?: number | ObjectPrototype['constructor'];
     }>
   >
 >(prototypeKeyNumberRecordGuard);
@@ -80,10 +89,10 @@ declare const prototypeKeyRecordCandidate: unknown;
 
 if (prototypeKeyNumberRecordGuard(prototypeKeyRecordCandidate)) {
   expectType<number | undefined>(prototypeKeyRecordCandidate.a);
-  expectType<number | Object['toString'] | undefined>(
+  expectType<number | ObjectPrototype['toString'] | undefined>(
     prototypeKeyRecordCandidate.toString
   );
-  expectType<number | Object['constructor'] | undefined>(
+  expectType<number | ObjectPrototype['constructor'] | undefined>(
     prototypeKeyRecordCandidate.constructor
   );
 }
