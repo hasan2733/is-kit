@@ -6,16 +6,25 @@ import { isPlainObject } from '../object';
 // WHY: A plain object may inherit Object.prototype members that were not
 // validated as record entries. Including them in the narrowed value type
 // prevents dynamic access (for example, record[key] where key is 'toString')
-// from being treated as a validated value. Literal keys that do not overlap
-// Object.prototype keep their precise value type.
-type InheritedObjectValue = Object[keyof Object];
+// from being treated as a validated value. The intersection also covers
+// named access such as record.toString, which would otherwise resolve to
+// the inherited signature even when an own validated entry shadows it.
+// Literal keys that do not overlap Object.prototype keep their precise
+// value type. ObjectConstructor['prototype'] names the inherited shape
+// without using the wrapper `Object` type.
+type ObjectPrototype = ObjectConstructor['prototype'];
+type InheritedObjectValue = ObjectPrototype[keyof ObjectPrototype];
 
-type RecordOfValue<K extends string, V> = K extends keyof Object
-  ? V | Object[K]
+type RecordOfValue<K extends string, V> = K extends keyof ObjectPrototype
+  ? V | ObjectPrototype[K]
   : V;
 
 type RecordOfResult<K extends string, V> = string extends K
-  ? Readonly<Record<string, V | InheritedObjectValue>>
+  ? Readonly<
+      Record<string, V | InheritedObjectValue> & {
+        [P in keyof ObjectPrototype]?: V | ObjectPrototype[P];
+      }
+    >
   : Readonly<{ [P in K]?: RecordOfValue<P, V> }>;
 
 /**
@@ -32,7 +41,9 @@ type RecordOfResult<K extends string, V> = string extends K
  * For a broad string key guard, the narrowed value type therefore includes
  * those inherited values, so dynamic property access is not promised to be a
  * validated entry. Check `Object.hasOwn(record, key)` before treating a
- * dynamically accessed value as an entry. The same applies to a literal key
+ * dynamically accessed value as an entry. Named access to an inherited
+ * member, such as `record.toString`, likewise includes the validated value
+ * type because an own entry may shadow it. The same applies to a literal key
  * that overlaps `Object.prototype`, such as `'toString'`; other literal keys
  * keep their precise guarded value type. Null-prototype records have no
  * inherited members, but the narrowed type remains conservative because the
