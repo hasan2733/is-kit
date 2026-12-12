@@ -19,7 +19,8 @@ type BroadNumberRecord = Readonly<
 // Note: Own entries are validated as numbers, but dynamic access can resolve
 // to an inherited member such as toString. Named access such as
 // candidate.toString likewise includes number because an own validated entry
-// may shadow the inherited member. With noUncheckedIndexedAccess, TypeScript
+// may shadow the inherited member, and undefined because a null-prototype
+// record has no inherited member. With noUncheckedIndexedAccess, TypeScript
 // additionally adds undefined to the dynamic access below.
 const stringKeyNumberRecordGuard = recordOf(isString, isNumber);
 expectType<Predicate<BroadNumberRecord>>(stringKeyNumberRecordGuard);
@@ -31,10 +32,10 @@ if (stringKeyNumberRecordGuard(stringKeyNumberCandidate)) {
   expectType<number | InheritedObjectValue>(
     stringKeyNumberCandidate[dynamicKey]
   );
-  expectType<number | ObjectPrototype['toString']>(
+  expectType<number | ObjectPrototype['toString'] | undefined>(
     stringKeyNumberCandidate.toString
   );
-  expectType<number | ObjectPrototype['constructor']>(
+  expectType<number | ObjectPrototype['constructor'] | undefined>(
     stringKeyNumberCandidate.constructor
   );
 
