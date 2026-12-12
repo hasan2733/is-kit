@@ -5,15 +5,20 @@ import {
   hasKey,
   hasKeys,
   isDataView,
+  isInstanceOf,
   isString,
   isTypedArray,
   narrowKeyTo,
   oneOf,
+  optionalKey,
+  struct,
   refineDefinedKey,
   refineIndex,
   refineKey,
-  toStandardSchema
+  toStandardSchema,
+  typedStruct
 } from 'is-kit';
+import type { OptionalObjectKeys, RequiredObjectKeys } from 'is-kit';
 
 // =============================================
 // describe: published declaration compatibility
@@ -33,6 +38,97 @@ const schemaResult:
     } = stringSchema['~standard'].validate(schemaOutput);
 void schemaResult;
 
+// it: preserves optional-key classification in published declarations
+type PublishedTypeEqual<Left, Right> =
+  (<Value>() => Value extends Left ? 1 : 2) extends <
+    Value
+  >() => Value extends Right ? 1 : 2
+    ? true
+    : false;
+type PublishedAssert<Value extends true> = Value;
+
+type PublishedPrototypeShape = {
+  toString?: () => string;
+  valueOf: () => number;
+  required: string | undefined;
+  label?: string;
+};
+type PublishedPrototypeOptional = PublishedAssert<
+  PublishedTypeEqual<
+    OptionalObjectKeys<PublishedPrototypeShape>,
+    'toString' | 'label'
+  >
+>;
+type PublishedPrototypeRequired = PublishedAssert<
+  PublishedTypeEqual<
+    RequiredObjectKeys<PublishedPrototypeShape>,
+    'valueOf' | 'required'
+  >
+>;
+type PublishedStringIndexOptional = PublishedAssert<
+  PublishedTypeEqual<OptionalObjectKeys<Record<string, string>>, string>
+>;
+type PublishedStringIndexRequired = PublishedAssert<
+  PublishedTypeEqual<RequiredObjectKeys<Record<string, string>>, never>
+>;
+type PublishedNumberIndexOptional = PublishedAssert<
+  PublishedTypeEqual<OptionalObjectKeys<Record<number, string>>, number>
+>;
+type PublishedSymbolIndexOptional = PublishedAssert<
+  PublishedTypeEqual<OptionalObjectKeys<Record<symbol, string>>, symbol>
+>;
+type PublishedTemplateIndexOptional = PublishedAssert<
+  PublishedTypeEqual<
+    OptionalObjectKeys<Record<`item-${string}`, string>>,
+    `item-${string}`
+  >
+>;
+type PublishedUnionOptional = PublishedAssert<
+  PublishedTypeEqual<
+    OptionalObjectKeys<
+      { kind: 'text'; value?: string } | { kind: 'count'; value: number }
+    >,
+    'value'
+  >
+>;
+type PublishedUnionRequired = PublishedAssert<
+  PublishedTypeEqual<
+    RequiredObjectKeys<
+      { kind: 'text'; value?: string } | { kind: 'count'; value: number }
+    >,
+    'kind'
+  >
+>;
+
+const publishedPrototypeOptional: PublishedPrototypeOptional = true;
+const publishedPrototypeRequired: PublishedPrototypeRequired = true;
+const publishedStringIndexOptional: PublishedStringIndexOptional = true;
+const publishedStringIndexRequired: PublishedStringIndexRequired = true;
+const publishedNumberIndexOptional: PublishedNumberIndexOptional = true;
+const publishedSymbolIndexOptional: PublishedSymbolIndexOptional = true;
+const publishedTemplateIndexOptional: PublishedTemplateIndexOptional = true;
+const publishedUnionOptional: PublishedUnionOptional = true;
+const publishedUnionRequired: PublishedUnionRequired = true;
+void publishedPrototypeOptional;
+void publishedPrototypeRequired;
+void publishedStringIndexOptional;
+void publishedStringIndexRequired;
+void publishedNumberIndexOptional;
+void publishedSymbolIndexOptional;
+void publishedTemplateIndexOptional;
+void publishedUnionOptional;
+void publishedUnionRequired;
+
+// it: preserves typedStruct usage with an index signature
+const indexedStruct = typedStruct<Record<string, string>>()({
+  name: optionalKey(isString)
+});
+declare const indexedInput: unknown;
+if (indexedStruct(indexedInput)) {
+  const name: string | undefined = indexedInput.name;
+  void name;
+}
+
 // it: preserves built-in view narrowing across TypeScript library versions
 declare const candidateView: unknown;
 if (isDataView(candidateView)) {
@@ -42,6 +138,24 @@ if (isDataView(candidateView)) {
 if (isTypedArray(candidateView)) {
   const view: ArrayBufferView = candidateView;
   void view;
+}
+
+// it: keeps views that are not typed arrays in the isTypedArray false branch
+declare const viewOrText: ArrayBufferView | string;
+if (!isTypedArray(viewOrText)) {
+  // @ts-expect-error: A DataView is an ArrayBufferView but not a typed array.
+  viewOrText.toUpperCase();
+}
+
+declare const dataViewOrBytes: DataView | Uint8Array;
+if (isTypedArray(dataViewOrBytes)) {
+  const bytes: Uint8Array = dataViewOrBytes;
+  const bytesPerElement: number = dataViewOrBytes.BYTES_PER_ELEMENT;
+  void bytes;
+  void bytesPerElement;
+} else {
+  const dataView: DataView = dataViewOrBytes;
+  void dataView;
 }
 
 // it: composes Compiler API refinements over a known input domain
@@ -190,3 +304,28 @@ refineIndex(unionIndex, ts.isIdentifier);
 refineIndex(-1, ts.isIdentifier);
 // @ts-expect-error: Fractional numbers are not array indices.
 refineIndex(0.5, ts.isIdentifier);
+
+// it: preserves optional prototype-associated fields in published declarations
+const prototypeStruct = struct({
+  toString: optionalKey(isString),
+  valueOf: optionalKey(isString)
+});
+declare const prototypeInput: unknown;
+if (prototypeStruct(prototypeInput)) {
+  const value: string | undefined = prototypeInput.toString;
+  prototypeInput.toString?.toUpperCase();
+  void value;
+}
+
+// it: accepts constructors with typed parameters and infers the instance type
+class User {
+  constructor(public name: string) {}
+}
+const isUser = isInstanceOf(User);
+declare const userInput: unknown;
+if (isUser(userInput)) {
+  const user: User = userInput;
+  const userName: string = userInput.name;
+  void user;
+  void userName;
+}

@@ -212,3 +212,125 @@ typedStruct<User>()({
   // @ts-expect-error: typedStruct must reject fields outside the target type.
   active: isBoolean
 });
+
+// it: preserves optional Object-compatible method fields
+const knownMethod = () => 'ok';
+const optionalMethod = typedStruct<{ toString?: () => string }>()({
+  toString: optionalKey(
+    (value: unknown): value is () => string => value === knownMethod
+  )
+});
+expectType<Predicate<Readonly<{ toString?: () => string }>>>(optionalMethod);
+
+// it: classifies optional keys overlapping Object.prototype members
+type PrototypeShape = {
+  toString?: string;
+  valueOf?: number;
+  constructor?: string;
+  hasOwnProperty?: boolean;
+  required: string | undefined;
+  readonly label?: string;
+};
+expectType<OptionalObjectKeys<PrototypeShape>>(
+  null as unknown as
+    | 'toString'
+    | 'valueOf'
+    | 'constructor'
+    | 'hasOwnProperty'
+    | 'label'
+);
+expectType<RequiredObjectKeys<PrototypeShape>>(
+  null as unknown as 'required'
+);
+expectType<OptionalObjectKeys<{ toString: string }>>(
+  null as unknown as never
+);
+const prototypeGuard = typedStruct<{ toString?: string }>()({
+  toString: optionalKey(isString)
+});
+expectType<Predicate<Readonly<{ toString?: string }>>>(prototypeGuard);
+
+// it: keeps required Object-compatible methods and undefined values required
+type RequiredPrototypeShape = {
+  toString: () => string;
+  valueOf?: () => number;
+  required: string | undefined;
+};
+expectType<OptionalObjectKeys<RequiredPrototypeShape>>(
+  null as unknown as 'valueOf'
+);
+expectType<RequiredObjectKeys<RequiredPrototypeShape>>(
+  null as unknown as 'toString' | 'required'
+);
+const requiredMethod = typedStruct<{ toString: () => string }>()({
+  toString: (value: unknown): value is () => string => value === knownMethod
+});
+expectType<Predicate<Readonly<{ toString: () => string }>>>(requiredMethod);
+
+// it: preserves index signatures as optional keys
+expectType<OptionalObjectKeys<Record<string, string>>>(
+  null as unknown as string
+);
+expectType<RequiredObjectKeys<Record<string, string>>>(
+  null as unknown as never
+);
+expectType<OptionalObjectKeys<Record<number, string>>>(
+  null as unknown as number
+);
+expectType<RequiredObjectKeys<Record<number, string>>>(
+  null as unknown as never
+);
+expectType<OptionalObjectKeys<Record<symbol, string>>>(
+  null as unknown as symbol
+);
+expectType<RequiredObjectKeys<Record<symbol, string>>>(
+  null as unknown as never
+);
+expectType<OptionalObjectKeys<Record<`item-${string}`, string>>>(
+  null as unknown as `item-${string}`
+);
+expectType<RequiredObjectKeys<Record<`item-${string}`, string>>>(
+  null as unknown as never
+);
+expectType<
+  OptionalObjectKeys<{ id: string; [key: `item-${string}`]: string }>
+>(null as unknown as `item-${string}`);
+expectType<
+  RequiredObjectKeys<{ id: string; [key: `item-${string}`]: string }>
+>(null as unknown as 'id');
+expectType<OptionalObjectKeys<{ id: string; [key: number]: string }>>(
+  null as unknown as number
+);
+expectType<RequiredObjectKeys<{ id: string; [key: number]: string }>>(
+  null as unknown as 'id'
+);
+
+// it: classifies representative union keys
+type DiscriminatedUnion =
+  | { kind: 'text'; value?: string }
+  | { kind: 'count'; value: number };
+expectType<OptionalObjectKeys<DiscriminatedUnion>>(
+  null as unknown as 'value'
+);
+expectType<RequiredObjectKeys<DiscriminatedUnion>>(
+  null as unknown as 'kind'
+);
+type DisjointUnion =
+  | { id: string; label?: string }
+  | { id: string; count: number };
+expectType<OptionalObjectKeys<DisjointUnion>>(null as unknown as never);
+expectType<RequiredObjectKeys<DisjointUnion>>(null as unknown as 'id');
+type PrototypeUnion = { toString?: string } | { toString: string };
+expectType<OptionalObjectKeys<PrototypeUnion>>(
+  null as unknown as 'toString'
+);
+expectType<RequiredObjectKeys<PrototypeUnion>>(null as unknown as never);
+type IndexUnion = Record<string, string> | Record<string, number>;
+expectType<OptionalObjectKeys<IndexUnion>>(null as unknown as string);
+expectType<RequiredObjectKeys<IndexUnion>>(null as unknown as never);
+
+// it: preserves typedStruct usage with a string index signature
+const indexedGuard = typedStruct<Record<string, string>>()({
+  name: optionalKey(isString)
+});
+expectType<Predicate<Readonly<{ name?: string }>>>(indexedGuard);

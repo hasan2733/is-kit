@@ -21,6 +21,7 @@ import {
   isFile,
   isInstanceOf
 } from '@/core/object';
+import { isString, isUndefined } from '@/core/primitive';
 import { runInNewContext } from 'node:vm';
 
 describe('core/object guards', () => {
@@ -150,6 +151,22 @@ describe('core/object guards', () => {
     expect(isIterable([1, 2, 3])).toBe(true);
     expect(isIterable(iterableFunction)).toBe(true);
     expect(isIterable({})).toBe(false);
+    expect(isIterable('hello')).toBe(true);
+    expect(isIterable('')).toBe(true);
+    expect(isIterable(new String('hi'))).toBe(true);
+    expect(isIterable(42)).toBe(false);
+    expect(isIterable(null)).toBe(false);
+    expect(isIterable(undefined)).toBe(false);
+
+    let iteratorCalls = 0;
+    const lazyIterable = {
+      [Symbol.iterator]: () => {
+        iteratorCalls += 1;
+        return [][Symbol.iterator]();
+      }
+    };
+    expect(isIterable(lazyIterable)).toBe(true);
+    expect(iteratorCalls).toBe(0);
 
     async function* gen() {
       yield 1;
@@ -162,6 +179,31 @@ describe('core/object guards', () => {
     expect(isAsyncIterable(gen())).toBe(true);
     expect(isAsyncIterable(asyncIterableFunction)).toBe(true);
     expect(isAsyncIterable([])).toBe(false);
+  });
+
+  it('checks iterator methods shallowly without invoking them', () => {
+    expect(isIterable({ [Symbol.iterator]: 42 })).toBe(false);
+    expect(isAsyncIterable({ [Symbol.asyncIterator]: 'x' })).toBe(false);
+
+    let iteratorCalls = 0;
+    const invalidIterable = {
+      [Symbol.iterator]: () => {
+        iteratorCalls += 1;
+        return 42;
+      }
+    };
+    let asyncIteratorCalls = 0;
+    const invalidAsyncIterable = {
+      [Symbol.asyncIterator]: () => {
+        asyncIteratorCalls += 1;
+        return 42;
+      }
+    };
+
+    expect(isIterable(invalidIterable)).toBe(true);
+    expect(iteratorCalls).toBe(0);
+    expect(isAsyncIterable(invalidAsyncIterable)).toBe(true);
+    expect(asyncIteratorCalls).toBe(0);
   });
 
   it('handles typed arrays and buffers', () => {
@@ -218,6 +260,27 @@ describe('core/object guards', () => {
 
     expect(ArrayBuffer.isView(detachedTypedArray)).toBe(true);
     expect(isTypedArray(detachedTypedArray)).toBe(true);
+  });
+
+  it('accepts a typed array whatever its BYTES_PER_ELEMENT says', () => {
+    // WHY: isTypedArray checks the TypedArray brand, not BYTES_PER_ELEMENT, so
+    // its declared type promises nothing about that member (#532).
+    const shadowed = new Uint8Array(2);
+    Object.defineProperty(shadowed, 'BYTES_PER_ELEMENT', { value: 'one' });
+    const withoutPrototype = new Float64Array(2);
+    Object.setPrototypeOf(withoutPrototype, null);
+
+    expect(isTypedArray(shadowed)).toBe(true);
+    expect(isString(Reflect.get(shadowed, 'BYTES_PER_ELEMENT'))).toBe(true);
+    expect(isTypedArray(withoutPrototype)).toBe(true);
+    expect(
+      isUndefined(Reflect.get(withoutPrototype, 'BYTES_PER_ELEMENT'))
+    ).toBe(true);
+
+    expect(isTypedArray(new DataView(new ArrayBuffer(8)))).toBe(false);
+    expect(
+      isTypedArray(runInNewContext('new DataView(new ArrayBuffer(8))'))
+    ).toBe(false);
   });
 
   it('uses Error.isError when available', () => {
@@ -399,5 +462,15 @@ describe('core/object guards', () => {
     expect(isAnimal(new Animal())).toBe(true);
     expect(isAnimal(new Dog())).toBe(true);
     expect(isAnimal({})).toBe(false);
+  });
+
+  it('creates a guard from a constructor with typed parameters', () => {
+    class User {
+      constructor(public name: string) {}
+    }
+
+    const isUser = isInstanceOf(User);
+    expect(isUser(new User('Alice'))).toBe(true);
+    expect(isUser({})).toBe(false);
   });
 });

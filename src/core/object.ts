@@ -15,6 +15,17 @@ type InstanceCheckTarget<T> = { readonly prototype: T };
 
 type AnyFunction = (...args: never[]) => unknown;
 
+// WHY: The runtime brand check also accepts a typed array whose
+// BYTES_PER_ELEMENT is shadowed or whose prototype was removed, so the type
+// promises nothing about that member. Declaring it optional still keeps
+// ArrayBufferView, and a DataView in a union, in the false branch: narrowing
+// checks subtypes, and only a type that declares BYTES_PER_ELEMENT is one.
+// The type is structural and cannot see the TypedArray brand; a value typed
+// exactly DataView is assignable to it and leaves the false branch (#527).
+type TypedArrayView = ArrayBufferView & {
+  readonly BYTES_PER_ELEMENT?: unknown;
+};
+
 const BUILTIN_BRAND_SENTINEL = Object.freeze({});
 const nativeIsError = (Error as ErrorConstructorWithIsError).isError;
 
@@ -189,14 +200,32 @@ export const isPromiseLike = define<PromiseLike<unknown>>((value) =>
 /**
  * Checks whether a value implements the `Iterable` protocol.
  *
+ * Accepts primitive strings and objects or functions whose `Symbol.iterator`
+ * property is callable. Primitive strings are accepted because they implement
+ * the iterable protocol through `String.prototype[Symbol.iterator]`.
+ *
+ * Only checks that the iterator method is callable; the method is never
+ * invoked, so this does not guarantee that it returns a valid iterator or
+ * that iteration will succeed.
+ *
  * @returns Predicate narrowing to `Iterable<unknown>`.
  */
 export const isIterable = define<Iterable<unknown>>((value) =>
-  isFunction(readObjectProperty(value, Symbol.iterator))
+  isFunction(
+    // WHY: Primitive strings are iterable but are not objects, so read their
+    // iterator method directly instead of through the object-only helper.
+    // Uses `typeof` rather than `isString` to avoid a circular import.
+    typeof value === 'string'
+      ? value[Symbol.iterator]
+      : readObjectProperty(value, Symbol.iterator)
+  )
 );
 
 /**
  * Checks whether a value implements the `AsyncIterable` protocol.
+ *
+ * Only checks that `Symbol.asyncIterator` is callable; the method is never
+ * invoked, so this does not guarantee that it returns a valid async iterator.
  *
  * @returns Predicate narrowing to `AsyncIterable<unknown>`.
  */
@@ -226,13 +255,13 @@ export const isDataView: Guard<DataView> = defineIntrinsicBrandGuard((value) =>
 /**
  * Checks whether a value is a typed array view (any `ArrayBufferView` except DataView).
  *
- * @returns Predicate narrowing to `ArrayBufferView`.
+ * @returns Predicate narrowing to `ArrayBufferView & { readonly BYTES_PER_ELEMENT?: unknown }`.
  */
 // WHY: The captured %TypedArray%.prototype @@toStringTag getter checks the
 // internal TypedArray name without trusting a spoofable property. It returns
 // undefined for DataView and other values instead of rejecting them by exception.
 // WHY: Preserve the non-generic spelling in emitted declarations for TS 5.4–5.6.
-export const isTypedArray: Guard<ArrayBufferView> = define<ArrayBufferView>(
+export const isTypedArray: Guard<TypedArrayView> = define<TypedArrayView>(
   (value) => typedArrayName?.call(value) !== undefined
 );
 
@@ -289,7 +318,7 @@ export const isFile = defineOptionalInstanceGuard<File>(
  * @returns Predicate narrowing to `InstanceType<C>`.
  */
 export const isInstanceOf = <
-  C extends abstract new (...args: unknown[]) => unknown
+  C extends abstract new (...args: never[]) => unknown
 >(
   constructor: C
 ): Guard<InstanceType<C>> =>
