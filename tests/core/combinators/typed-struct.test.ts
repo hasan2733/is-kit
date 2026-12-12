@@ -67,4 +67,15 @@ describe('typedStruct', () => {
       expect(guard(Object.create(null))).toBe(true);
     }
   );
+
+  it('handles an optional string key overlapping Object.prototype', () => {
+    const guard = typedStruct<{ toString?: string }>()({
+      toString: optionalKey(isString)
+    });
+
+    expect(guard(Object.create(null))).toBe(true);
+    expect(guard({ toString: 'own' })).toBe(true);
+    expect(guard({})).toBe(false);
+    expect(guard({ toString: 1 })).toBe(false);
+  });
 });
