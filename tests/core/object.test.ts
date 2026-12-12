@@ -21,6 +21,7 @@ import {
   isFile,
   isInstanceOf
 } from '@/core/object';
+import { isString, isUndefined } from '@/core/primitive';
 import { runInNewContext } from 'node:vm';
 
 describe('core/object guards', () => {
@@ -259,6 +260,27 @@ describe('core/object guards', () => {
 
     expect(ArrayBuffer.isView(detachedTypedArray)).toBe(true);
     expect(isTypedArray(detachedTypedArray)).toBe(true);
+  });
+
+  it('accepts a typed array whatever its BYTES_PER_ELEMENT says', () => {
+    // WHY: isTypedArray checks the TypedArray brand, not BYTES_PER_ELEMENT, so
+    // its declared type promises nothing about that member (#532).
+    const shadowed = new Uint8Array(2);
+    Object.defineProperty(shadowed, 'BYTES_PER_ELEMENT', { value: 'one' });
+    const withoutPrototype = new Float64Array(2);
+    Object.setPrototypeOf(withoutPrototype, null);
+
+    expect(isTypedArray(shadowed)).toBe(true);
+    expect(isString(Reflect.get(shadowed, 'BYTES_PER_ELEMENT'))).toBe(true);
+    expect(isTypedArray(withoutPrototype)).toBe(true);
+    expect(
+      isUndefined(Reflect.get(withoutPrototype, 'BYTES_PER_ELEMENT'))
+    ).toBe(true);
+
+    expect(isTypedArray(new DataView(new ArrayBuffer(8)))).toBe(false);
+    expect(
+      isTypedArray(runInNewContext('new DataView(new ArrayBuffer(8))'))
+    ).toBe(false);
   });
 
   it('uses Error.isError when available', () => {

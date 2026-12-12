@@ -67,6 +67,7 @@ isAsyncIterable(asyncGen); // true
 isArrayBuffer(new ArrayBuffer(8)); // true
 isDataView(new DataView(new ArrayBuffer(8))); // true
 isTypedArray(new Uint8Array([1, 2])); // true
+isTypedArray(new DataView(new ArrayBuffer(8))); // false
 
 // Errors and web types
 isError(new Error('boom')); // true
@@ -113,6 +114,25 @@ export default function ObjectPage() {
             also accepts primitive strings, such as <code>'hello'</code>,
             because strings implement the iterable protocol; v1.17.1 and earlier
             returned <code>false</code> for them.
+          </Paragraph>
+          <Paragraph>
+            <code className='mr-1'>isTypedArray</code> narrows to{' '}
+            <code>
+              ArrayBufferView &amp; {'{ readonly BYTES_PER_ELEMENT?: unknown }'}
+            </code>
+            . The runtime check reads the typed array brand, not{' '}
+            <code>BYTES_PER_ELEMENT</code>, so the type promises nothing about
+            that member. An <code>ArrayBufferView</code>, or a{' '}
+            <code>DataView</code> in a union such as{' '}
+            <code>DataView | Uint8Array</code>, stays in the false branch. The
+            type is structural and cannot carry the brand: a value typed exactly
+            as <code>DataView</code>, a value typed as a typed array that is not
+            one at runtime (such as a <code>Proxy</code> around a{' '}
+            <code>Uint8Array</code>), and an object type that declares{' '}
+            <code>buffer</code>, <code>byteLength</code>,{' '}
+            <code>byteOffset</code> and <code>BYTES_PER_ELEMENT</code> all leave
+            the false branch even though <code>isTypedArray</code> returns{' '}
+            <code>false</code> for them.
           </Paragraph>
         </Stack>
         <CodeBlock code={sample} language='ts' />
