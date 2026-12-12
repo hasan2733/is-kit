@@ -1,4 +1,4 @@
-import { ApiReferencePager } from '@/components/api-reference/pager';
+import { ApiReferenceLayout } from '@/components/api-reference/api-reference-layout';
 import { CodeBlock } from '@/components/code/code-block';
 import { Heading } from '@/components/ui/heading';
 import { Paragraph } from '@/components/ui/paragraph';
@@ -112,7 +112,7 @@ if (hasStringAtZero(values)) {
 
 export default function KeyPage() {
   return (
-    <Stack variant='main' className='container mx-auto px-4 py-10' gap='xl'>
+    <ApiReferenceLayout currentHref={API_REFERENCE_PATHS.key}>
       <Stack variant='section' gap='sm'>
         <Stack gap='xs'>
           <Heading variant='h1'>key</Heading>
@@ -213,7 +213,10 @@ export default function KeyPage() {
             Require and refine one own element of a readonly array.
             Out-of-bounds, sparse, inherited, and <code>undefined</code>{' '}
             elements return <code>false</code> before the supplied refinement
-            runs.
+            runs. This differs from collection guards such as{' '}
+            <code>arrayOf</code> and <code>tupleOf</code>, which validate the
+            value returned by indexed access, including an inherited value at
+            a sparse index.
           </Paragraph>
         </Stack>
         <CodeBlock language='ts' code={sampleRefineIndex} />
@@ -244,7 +247,6 @@ export default function KeyPage() {
           uses the same generic pattern as an advanced example.
         </Paragraph>
       </Stack>
-      <ApiReferencePager currentHref={API_REFERENCE_PATHS.key} />
-    </Stack>
+    </ApiReferenceLayout>
   );
 }

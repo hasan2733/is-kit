@@ -1,4 +1,4 @@
-import { ApiReferencePager } from '@/components/api-reference/pager';
+import { ApiReferenceLayout } from '@/components/api-reference/api-reference-layout';
 import { CodeBlock } from '@/components/code/code-block';
 import { Heading } from '@/components/ui/heading';
 import { Paragraph } from '@/components/ui/paragraph';
@@ -57,6 +57,9 @@ isRegExp(/abc/); // true
 isPromiseLike(Promise.resolve()); // true
 isPromiseLike({ then() {} }); // true
 isIterable(new Set([1, 2, 3])); // true
+isIterable('hello'); // true (primitive strings are iterable)
+// Only checks for a callable Symbol.iterator; it is never invoked.
+isIterable({ [Symbol.iterator]: () => 42 }); // true, but spreading it throws
 const asyncGen = (async function* () { yield 1; })();
 isAsyncIterable(asyncGen); // true
 
@@ -64,6 +67,7 @@ isAsyncIterable(asyncGen); // true
 isArrayBuffer(new ArrayBuffer(8)); // true
 isDataView(new DataView(new ArrayBuffer(8))); // true
 isTypedArray(new Uint8Array([1, 2])); // true
+isTypedArray(new DataView(new ArrayBuffer(8))); // false
 
 // Errors and web types
 isError(new Error('boom')); // true
@@ -80,7 +84,7 @@ isAnimal({}); // false`;
 
 export default function ObjectPage() {
   return (
-    <Stack variant='main' className='container mx-auto px-4 py-10' gap='xl'>
+    <ApiReferenceLayout currentHref={API_REFERENCE_PATHS.object}>
       <Stack variant='section' gap='md'>
         <Stack gap='xs'>
           <Heading variant='h1'>object</Heading>
@@ -100,10 +104,39 @@ export default function ObjectPage() {
             such as class instances or objects inheriting from a custom{' '}
             <code>null</code>-prototype parent.
           </Paragraph>
+          <Paragraph>
+            <code className='mr-1'>isIterable</code> and{' '}
+            <code>isAsyncIterable</code> only check that{' '}
+            <code>Symbol.iterator</code> or <code>Symbol.asyncIterator</code> is
+            a callable method. They never invoke it, so passing the guard does
+            not guarantee that the method returns a valid iterator or that
+            iteration will succeed. <code className='mr-1'>isIterable</code>
+            also accepts primitive strings, such as <code>'hello'</code>,
+            because strings implement the iterable protocol; v1.17.1 and earlier
+            returned <code>false</code> for them.
+          </Paragraph>
+          <Paragraph>
+            <code className='mr-1'>isTypedArray</code> narrows to{' '}
+            <code>
+              ArrayBufferView &amp; {'{ readonly BYTES_PER_ELEMENT?: unknown }'}
+            </code>
+            . The runtime check reads the typed array brand, not{' '}
+            <code>BYTES_PER_ELEMENT</code>, so the type promises nothing about
+            that member. An <code>ArrayBufferView</code>, or a{' '}
+            <code>DataView</code> in a union such as{' '}
+            <code>DataView | Uint8Array</code>, stays in the false branch. The
+            type is structural and cannot carry the brand: a value typed exactly
+            as <code>DataView</code>, a value typed as a typed array that is not
+            one at runtime (such as a <code>Proxy</code> around a{' '}
+            <code>Uint8Array</code>), and an object type that declares{' '}
+            <code>buffer</code>, <code>byteLength</code>,{' '}
+            <code>byteOffset</code> and <code>BYTES_PER_ELEMENT</code> all leave
+            the false branch even though <code>isTypedArray</code> returns{' '}
+            <code>false</code> for them.
+          </Paragraph>
         </Stack>
         <CodeBlock code={sample} language='ts' />
       </Stack>
-      <ApiReferencePager currentHref={API_REFERENCE_PATHS.object} />
-    </Stack>
+    </ApiReferenceLayout>
   );
 }
